@@ -1,0 +1,24 @@
+name: publish
+on:
+  push:
+    branches: ['upload/v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="${GITHUB_REF_NAME#upload/}"
+          cd release
+          SETUP=$(ls AquaDesk-Setup-*.exe)
+          WANT=$(grep -o '"sha256": *"[0-9a-f]*"' aquadesk-update.json | grep -o '[0-9a-f]\{64\}')
+          GOT=$(sha256sum "$SETUP" | cut -d' ' -f1)
+          [ "$WANT" = "$GOT" ] || { echo "SHA-256 mismatch"; exit 1; }
+          gh release create "$TAG" "$SETUP" aquadesk-update.json --title "AquaDesk ${TAG#v}" --notes "AquaDesk ${TAG#v}" --latest
+          git push origin --delete "$GITHUB_REF_NAME" || true
